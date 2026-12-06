@@ -36,3 +36,6 @@
 
 /
   Cache-Control: public, max-age=0, must-revalidate
+
+/video/*
+  Cache-Control: public, max-age=2592000

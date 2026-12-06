@@ -24,6 +24,14 @@ import TrustBar from '../components/TrustBar.astro';
         <a href={site.phoneHref} class="btn btn-ghost">Call {site.phone}</a>
       </div>
     </div>
+    <div class="hero-video">
+      <div class="hero-video__frame">
+        <video controls playsinline preload="none" poster="/video/bvtf-video-poster.jpg" aria-label="Wild North Texas Turf, a 30-second nature documentary about Buena Vista Turf Farm">
+          <source src="/video/bvtf-wild-north-texas-turf.mp4" type="video/mp4" />
+        </video>
+      </div>
+      <p class="hero-video__label">▶ Watch: Wild North Texas Turf · 30 sec</p>
+    </div>
   </section>
 
   <TrustBar />
@@ -138,6 +146,17 @@ import TrustBar from '../components/TrustBar.astro';
   }
   .hero h1 { max-width: 15ch; }
   .hero-cta { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 36px; }
+  /* Hero video: right of the headline on wide screens, below the buttons otherwise. */
+  .hero-video__frame { border-radius: 14px; overflow: hidden; background: #000; border: 1px solid rgba(246,239,224,.25); box-shadow: 0 24px 60px rgba(0,0,0,.5); }
+  .hero-video video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+  .hero-video__label { margin-top: 12px; font: 700 12px/1 system-ui, sans-serif; letter-spacing: .18em; text-transform: uppercase; color: rgba(246,239,224,.8); }
+  @media (min-width: 1101px) {
+    .hero { display: grid; align-items: center; column-gap: 3vw; grid-template-columns: minmax(0, 1fr) clamp(380px, 34vw, 600px); }
+    .hero .wrap { margin: 0 0 0 max(5vw, 32px); max-width: 880px; min-width: 0; }
+    .hero .wrap h1 { overflow-wrap: normal; }
+    .hero-video { min-width: 0; margin-right: max(5vw, 32px); }
+  }
+  @media (max-width: 1100px) { .hero-video { margin: 32px 24px 0; } }
   .gcard { text-decoration: none; display: block; transition: border-color 0.15s ease, transform 0.15s ease; }
   .gcard:hover { border-color: var(--brand); transform: translateY(-3px); }
   .proof .strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 44px; }
