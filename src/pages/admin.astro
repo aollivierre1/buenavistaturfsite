@@ -165,6 +165,10 @@ import { locations } from '../data/locations.js';
   #panel .rec-name { font-family: var(--font-display); font-size: clamp(1.4rem,3vw,2rem); line-height: 1.15; margin: 0; }
   #panel .rec-role { color: var(--gold); font-size: 1.02rem; font-weight: 700; margin: 8px 0 0; letter-spacing: .01em; }
   #panel .rec-when { color: var(--muted); font-size: .8rem; margin: 5px 0 0; }
+  /* Which of the three application forms this one arrived on. All three are
+     folded into the one Application tab, so without this label there is no
+     way to tell a short /careers/ enquiry from a full signed packet. */
+  #panel .rec-packet { color: var(--gold); }
   #panel .pill { font-size: .62rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; padding: 5px 11px; border: 1px solid; white-space: nowrap; }
   #panel .pill-new { color: var(--gold); border-color: var(--gold); background: rgba(216,178,94,.12); }
   #panel .pill-done { color: #8fd3a4; border-color: #8fd3a4; background: rgba(143,211,164,.12); }
@@ -216,6 +220,7 @@ import { locations } from '../data/locations.js';
   #panel .qrow .qn { font-weight: 700; }
   #panel .qrow .qd { color: var(--muted); font-size: .78rem; margin-left: auto; }
   #panel .qrow .qr { color: var(--gold); font-size: .82rem; }
+  #panel .qrow .qp { color: var(--muted); font-size: .72rem; letter-spacing: .04em; }
   #panel .qrow .qs { font-size: .6rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
   #panel .qrow.done .qn { color: var(--muted); font-weight: 400; }
 
@@ -241,7 +246,7 @@ import { locations } from '../data/locations.js';
     body { background: #fff !important; color: #000 !important; }
     #panel .rec { border: 0; background: #fff !important; padding: 0; }
     #panel .rec-name, #panel .f p, #panel .rec-role { color: #000 !important; }
-    #panel .rec-when, #panel .f span { color: #444 !important; }
+    #panel .rec-when, #panel .f span, #panel .rec-packet { color: #444 !important; }
     #panel .f { border-top: 1px solid #bbb; }
     #panel .fields { grid-template-columns: 1fr 1fr; }
     #panel .pill { color: #000 !important; border-color: #888 !important; background: none !important; }
@@ -295,11 +300,17 @@ import { locations } from '../data/locations.js';
   // Netlify keeps the honeypot and its own bookkeeping in the payload; the team
   // does not need to see either.
   const HIDE = new Set(['bot-field', 'form-name', 'ip', 'user_agent', 'referrer']);
-  const nameOf = (d) => d.name || d.email || d.phone || 'Submission';
+  // The short /careers/ form sends one "name" field; both apply packets send
+  // first_name and last_name instead. Without the join, every packet applicant
+  // showed up in the list as their email address.
+  const nameOf = (d) => {
+    const parts = [d.first_name, d.last_name].filter(Boolean).join(' ').trim();
+    return d.name || parts || d.email || d.phone || 'Submission';
+  };
 
   // What an HR reader wants first, in the order they want it. Anything else
   // keeps its own order underneath.
-  const FIRST = ['name', 'email', 'phone'];
+  const FIRST = ['name', 'first_name', 'last_name', 'email', 'phone'];
   const LONG = new Set(['message', 'notes', 'experience', 'cover_letter', 'comments']);
   // What they applied for belongs beside the name, not buried as the fourth of
   // eight identical-looking rows - it is the first thing you need when a stack
@@ -311,7 +322,10 @@ import { locations } from '../data/locations.js';
   /* ---------- the one-at-a-time reader ---------- */
 
   function searchHit(s, q) {
-    return !q || JSON.stringify(s.data).toLowerCase().includes(q);
+    if (!q) return true;
+    // The packet name is metadata rather than a field, so it has to be added
+    // by hand - otherwise searching "driver" misses the CDL packets.
+    return (JSON.stringify(s.data) + ' ' + (s.packet || '')).toLowerCase().includes(q);
   }
 
   // Everything in the current form, after the search box and the chosen chip.
@@ -365,7 +379,7 @@ import { locations } from '../data/locations.js';
   // is no mail provider key to keep anywhere.
   function mailtoFor(s) {
     const d = s.data;
-    const kind = active === 'application' ? 'Application' : pretty(active);
+    const kind = s.packet || (active === 'application' ? 'Application' : pretty(active));
     const subject = kind + ': ' + nameOf(d) + (d.role ? ' — ' + d.role : '');
     const lines = [nameOf(d)];
     if (headline(d)) lines.push(headline(d));
@@ -487,7 +501,9 @@ import { locations } from '../data/locations.js';
     $('rec').innerHTML =
       '<div class="rec-top"><div><h2 class="rec-name">' + esc(nameOf(s.data)) + '</h2>' +
       (headline(s.data) ? '<p class="rec-role">' + esc(headline(s.data)) + '</p>' : '') +
-      '<p class="rec-when">Submitted ' + esc(when(s.created_at)) + '</p></div>' +
+      '<p class="rec-when">Submitted ' + esc(when(s.created_at)) +
+        (s.packet ? ' &middot; <span class="rec-packet">' + esc(s.packet) + '</span>' : '') +
+      '</p></div>' +
       '<span class="pill ' + st.cls + '">' + st.label + '</span></div>' +
       '<div class="fields">' + fieldRows(s.data) + '</div>' + signatureRows(s.data);
 
@@ -587,6 +603,7 @@ import { locations } from '../data/locations.js';
         (reviewed[s.id] ? ' done' : '') + '" data-i="' + i + '">' +
         '<span class="qn">' + esc(nameOf(s.data)) + '</span>' +
         (s.data.role ? '<span class="qr">' + esc(s.data.role) + '</span>' : '') +
+        (s.packet ? '<span class="qp">' + esc(s.packet) + '</span>' : '') +
         '<span class="qs">' + st.label + '</span>' +
         '<span class="qd">' + esc(day(s.created_at)) + '</span></button>';
     }).join('');

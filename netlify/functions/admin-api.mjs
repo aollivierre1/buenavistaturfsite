@@ -99,6 +99,18 @@ async function fromApi(siteId) {
   return out;
 }
 
+// Job applications arrive on three different Netlify forms - the short one on
+// /careers/, and the two full packets - so they used to land in three separate
+// tabs. The dashboard opens on "application", which meant a packet application
+// sat unread in a tab nobody had any reason to click. They are one stream of
+// job applicants and they belong together; `packet` keeps the distinction so
+// each one still says which form it came in on.
+const APPLICATION_FORMS = {
+  'application': 'Short form',
+  'application-general': 'General labor packet',
+  'application-driver': 'CDL driver packet',
+};
+
 // The same submission can arrive from both sources, so key by id and let the
 // first one win - they carry the same fields either way.
 function groupByForm(records) {
@@ -107,9 +119,15 @@ function groupByForm(records) {
   for (const r of records) {
     if (!r || seen.has(r.id)) continue;
     seen.add(r.id);
-    const name = r.form_name || 'unknown';
+    const raw = r.form_name || 'unknown';
+    // hasOwn, not `in`: `in` also matches Object.prototype, so a form called
+    // "constructor" or "toString" would be mistaken for an application form.
+    const packet = Object.hasOwn(APPLICATION_FORMS, raw) ? APPLICATION_FORMS[raw] : null;
+    const name = packet ? 'application' : raw;
     if (!byForm.has(name)) byForm.set(name, []);
-    byForm.get(name).push({ id: r.id, created_at: r.created_at, data: r.data || {} });
+    byForm.get(name).push({
+      id: r.id, created_at: r.created_at, data: r.data || {}, packet,
+    });
   }
   return [...byForm.entries()]
     .map(([name, submissions]) => ({
