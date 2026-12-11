@@ -8,12 +8,6 @@ import { locations } from '../data/locations.js';
 const { title, description = site.description, image = '/og.jpg', noindex = false,
         extraSchema = null } = Astro.props;
 const fullTitle = title ? `${title} | ${site.name}` : `${site.name} | North Texas Sod & Turf Delivery`;
-const chatbaseSnippet = analytics.chatbase
-  ? '(function(){if(!window.chatbase||window.chatbase("getState")!=="initialized"){window.chatbase=(...a)=>{if(!window.chatbase.q){window.chatbase.q=[]}window.chatbase.q.push(a)};window.chatbase=new Proxy(window.chatbase,{get(t,p){if(p==="q"){return t.q}return(...ar)=>t(p,...ar)}})}var onLoad=function(){var s=document.createElement("script");s.src="https://www.chatbase.co/embed.min.js";s.id="'
-    + analytics.chatbase
-    + '";s.domain="www.chatbase.co";document.body.appendChild(s)};if(document.readyState==="complete"){onLoad()}else{window.addEventListener("load",onLoad)}})();'
-  : null;
-
 const canonical = new URL(Astro.url.pathname, site.url).href;
 
 // Street address and ZIP included: a locality on its own is too weak for Google
@@ -115,7 +109,6 @@ const schema = {
     <Header />
     <main id="main"><slot /></main>
     <Footer />
-    {chatbaseSnippet && <script is:inline set:html={chatbaseSnippet}></script>}
     {analytics.convaiAgent && (
       <>
         <elevenlabs-convai agent-id={analytics.convaiAgent}></elevenlabs-convai>

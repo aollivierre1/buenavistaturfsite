@@ -109,12 +109,6 @@ export const analytics = {
   ga4: 'G-BJPY2EFZFB',
   pinterest: '905bdc38ac57a1fe54d96c2c4cf4a3d2', // Pinterest domain claim (p:domain_verify)
   metaPixel: null, // <- put the Meta Pixel ID here (digits only) to enable it
-  // The farm's old Chatbase assistant, recovered from the pre-migration site.
-  // SWITCHED OFF because the ElevenLabs agent below replaced it - two chat
-  // bubbles in the same corner of the page is worse than either on its own.
-  // To go back to Chatbase, put the id back here and set convaiAgent to null.
-  chatbase: null, // was 'v7GMh_HXo4aG6EEJzOveu'
-
   // The ElevenLabs Conversational AI agent, the same widget Frith Transport
   // runs. It is voice AND text: the visitor can type or talk to it.
   //
