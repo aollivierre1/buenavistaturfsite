@@ -109,9 +109,24 @@ export const analytics = {
   ga4: 'G-BJPY2EFZFB',
   pinterest: '905bdc38ac57a1fe54d96c2c4cf4a3d2', // Pinterest domain claim (p:domain_verify)
   metaPixel: null, // <- put the Meta Pixel ID here (digits only) to enable it
-  // The farm's existing Chatbase assistant, recovered from the pre-migration
-  // site. Set to null to remove the widget.
-  chatbase: 'v7GMh_HXo4aG6EEJzOveu',
+  // The farm's old Chatbase assistant, recovered from the pre-migration site.
+  // SWITCHED OFF because the ElevenLabs agent below replaced it - two chat
+  // bubbles in the same corner of the page is worse than either on its own.
+  // To go back to Chatbase, put the id back here and set convaiAgent to null.
+  chatbase: null, // was 'v7GMh_HXo4aG6EEJzOveu'
+
+  // The ElevenLabs Conversational AI agent, the same widget Frith Transport
+  // runs. It is voice AND text: the visitor can type or talk to it.
+  //
+  // The script comes from unpkg (ElevenLabs' own published embed) and the
+  // agent id is a PUBLIC id - it is in the markup of every page that runs the
+  // widget, so it is not a secret and belongs here rather than in Netlify.
+  //
+  // Everything about how it behaves - what it knows, what it refuses to say,
+  // its colours and its wording - is configured in the ElevenLabs dashboard
+  // on the agent itself, not here. Set to null to take the widget off the
+  // site entirely.
+  convaiAgent: 'agent_4101m9hhreq3fjd8ctbd157jybae',
 };
 
 export const nav = [

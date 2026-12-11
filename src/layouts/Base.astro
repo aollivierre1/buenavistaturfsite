@@ -116,5 +116,11 @@ const schema = {
     <main id="main"><slot /></main>
     <Footer />
     {chatbaseSnippet && <script is:inline set:html={chatbaseSnippet}></script>}
+    {analytics.convaiAgent && (
+      <>
+        <elevenlabs-convai agent-id={analytics.convaiAgent}></elevenlabs-convai>
+        <script src="https://unpkg.com/@elevenlabs/convai-widget-embed" async type="text/javascript"></script>
+      </>
+    )}
   </body>
 </html>
