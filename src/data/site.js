@@ -18,13 +18,12 @@ export const site = {
   // hours rather than as structured data.
   // Build credit shown in the footer of every page.
   //
-  // `url` is the one thing to fill in. Leave it null and the line still
-  // appears, as plain text with no link - that is deliberate, because a
-  // credit link pointing at the wrong domain sits on all 38 pages at once.
-  // Set it to the real public URL and the name becomes a link.
+  // Set `url` to null and the line still appears, as plain text with no
+  // link. That is the safe default: a credit link sits on all 38 pages at
+  // once, so it should never point at a guessed domain.
   builtBy: {
     name: 'Vertex Digital Now',
-    url: null,        // <- e.g. 'https://vertexdigitalnow.com'
+    url: 'https://www.vertexdigitalnow.com/',
     linkText: 'see pricing',
   },
 
