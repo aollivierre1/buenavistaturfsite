@@ -16,6 +16,18 @@ export const site = {
   // not an invitation to turn up with a trailer. schema.org has no field for
   // that condition, so it travels as visible text on every page that shows the
   // hours rather than as structured data.
+  // Build credit shown in the footer of every page.
+  //
+  // `url` is the one thing to fill in. Leave it null and the line still
+  // appears, as plain text with no link - that is deliberate, because a
+  // credit link pointing at the wrong domain sits on all 38 pages at once.
+  // Set it to the real public URL and the name becomes a link.
+  builtBy: {
+    name: 'Vertex Digital Now',
+    url: null,        // <- e.g. 'https://vertexdigitalnow.com'
+    linkText: 'see pricing',
+  },
+
   // Master switch for the seasonal greeting band above the header.
   //
   // WHICH holidays, their dates, their wording and their colours all live in
