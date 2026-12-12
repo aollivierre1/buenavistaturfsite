@@ -290,6 +290,48 @@ function prune({ name, values }) {
  * `month_tab` is the YYYY-MM tab name, matching the sheet's existing "2026-12".
  * The Zap uses it to put the row in the right monthly tab.
  */
+/**
+ * The transcript email sent on every chat that produces a lead.
+ *
+ * Subject and body are built here rather than in the Apps Script that sends
+ * them, so the wording is versioned with the rest of the repo and covered by
+ * the tests. The script's only job is to put it in an inbox.
+ *
+ * Plain text, not HTML. This gets read on a phone between deliveries, and the
+ * transcript is the point - the contact details sit at the top so they can be
+ * copied without scrolling, and `where` says which board the lead already
+ * landed on so nobody re-enters it by hand.
+ */
+export function buildEmail(c, route, where) {
+  const site = route.site || 'the website';
+  const who = c.name || c.email || c.phone || 'someone';
+
+  const subject = `${site} chat — ${who}`
+    + (c.title ? ` — ${c.title}` : '');
+
+  const body = [
+    `${site} — website chat`,
+    '',
+    `Name:   ${c.name || '(not given)'}`,
+    `Email:  ${c.email || '(not given)'}`,
+    `Phone:  ${c.phone || '(not given)'}`,
+    '',
+    c.enquiry ? `What they wanted:\n${c.enquiry}` : null,
+    '',
+    c.summary ? `Summary:\n${c.summary}` : null,
+    '',
+    where ? `Already on: ${where}` : null,
+    `Chat started ${c.started}, lasted ${c.durationSecs}s (${c.textOnly ? 'typed' : 'spoken'}).`,
+    `ElevenLabs conversation ${c.conversationId}`,
+    '',
+    '--- full transcript ---',
+    '',
+    c.transcript || '(no messages)',
+  ].filter((l) => l !== null).join('\n');
+
+  return { subject, body };
+}
+
 export function buildSheetRow(c) {
   return {
     call_started: c.started,

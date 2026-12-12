@@ -29,20 +29,35 @@
 import { getStore } from '@netlify/blobs';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createItemOnBoard } from './_monday.mjs';
-import { routes, readConversation, isLead, buildMondayItem, buildSheetRow } from './_convai.mjs';
+import {
+  routes, readConversation, isLead, buildMondayItem, buildSheetRow, buildEmail,
+} from './_convai.mjs';
 
 const HEADER = 'x-bvt-convai-token';
 
 // A retry must not create the same lead twice. Netlify and ElevenLabs both
 // retry a failed delivery, and a duplicate on a board with 3,582 rows is one
 // nobody would ever spot. Same approach as submission-created.mjs.
+//
+// The two halves of the handoff are tracked separately, and this is the whole
+// reason the record is an object rather than a flag. A chat does two things:
+// it lands on a board, and it emails the transcript. If the board write
+// succeeds and the email then fails, a single flag forces a choice between
+// losing the email forever (mark it done) and duplicating the board row
+// (don't). Recording each half means a retry redoes only the half that failed.
 const seenStore = () => getStore('bvt-convai');
 
-async function alreadyHandled(id) {
-  try { return Boolean(await seenStore().get(id)); } catch { return false; }
+async function recordFor(id) {
+  try {
+    const r = await seenStore().get(id, { type: 'json' });
+    return (r && typeof r === 'object') ? r : null;
+  } catch { return null; }
 }
-async function markHandled(id, info) {
-  try { await seenStore().setJSON(id, { at: new Date().toISOString(), ...info }); } catch { /* best effort */ }
+async function mergeRecord(id, patch) {
+  try {
+    const existing = (await recordFor(id)) || {};
+    await seenStore().setJSON(id, { ...existing, ...patch, at: new Date().toISOString() });
+  } catch { /* best effort - the store being down must not stop the handoff */ }
 }
 
 // Hashing both sides first means the comparison cannot leak the secret's length,
@@ -83,6 +98,34 @@ async function toSheet(url, row) {
       + String(parsed.error || parsed.message || text).slice(0, 200));
   }
   return { ok: true, duplicate: Boolean(parsed && parsed.duplicate) };
+}
+
+// Emails the transcript. Same endpoint shape as the sheet write, and the same
+// reason for reading the body rather than trusting the status line.
+//
+// Sent through an Apps Script web app using MailApp, not an email API, so
+// there is no third-party mail key to store, rotate or leak - it sends as the
+// Google account that owns the script. The trade-off is Gmail's daily send
+// quota (100 a day on a personal account, 1,500 on Workspace); chat volume is
+// nowhere near that, but a runaway loop would hit it, which is another reason
+// the idempotency record exists.
+async function sendEmail(url, mail) {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(mail),
+  });
+
+  const text = await res.text().catch(() => '');
+  if (!res.ok) throw new Error(`The mailer rejected the message: ${res.status} ${text.slice(0, 200)}`);
+
+  let parsed;
+  try { parsed = JSON.parse(text); } catch { parsed = null; }
+  if (parsed && typeof parsed === 'object' && (parsed.ok === false || parsed.error)) {
+    throw new Error('The mailer reported a failure: '
+      + String(parsed.error || parsed.message || text).slice(0, 200));
+  }
+  return { ok: true };
 }
 
 export default async (req) => {
@@ -131,49 +174,92 @@ export default async (req) => {
     return new Response('', { status: 200 });
   }
 
-  if (await alreadyHandled(c.conversationId)) {
-    console.log(`${route.site}: chat ${c.conversationId} was already handed off; skipping.`);
+  // Every chat does two things: it lands somewhere, and it emails the
+  // transcript. They are attempted independently and recorded independently,
+  // so a retry only redoes the half that failed.
+  const done = (await recordFor(c.conversationId)) || {};
+  if (done.delivered && done.emailed) {
+    console.log(`${route.site}: chat ${c.conversationId} was already handed off and emailed; skipping.`);
     return new Response('', { status: 200 });
   }
 
-  try {
-    if (route.to === 'monday') {
-      const { name, values } = buildMondayItem(c, route);
-      const out = await createItemOnBoard(route.board, route.group, name, values);
-      if (out.skipped) {
-        // Not an error, and not a retry either - the token will not appear
-        // between now and ElevenLabs' next attempt. Logged loudly instead.
-        console.warn(`${route.site}: lead NOT sent to monday.com - ${out.skipped}.`,
-          `Chat ${c.conversationId} is only in the ElevenLabs dashboard.`);
-        return new Response('', { status: 200 });
-      }
-      await markHandled(c.conversationId, { site: route.site, to: 'monday', itemId: out.id });
-      console.log(`${route.site}: created monday.com item ${out.id} from chat ${c.conversationId}.`);
-      return new Response('', { status: 200 });
-    }
+  const tag = `${route.site}: chat ${c.conversationId}`;
+  let failed = null;
+  // Where the lead ended up, quoted in the email so nobody re-enters by hand.
+  let where = done.where || '';
 
-    if (route.to === 'zapier') {
-      const url = process.env[route.hookEnv];
-      if (!url) {
-        console.warn(`${route.site}: ${route.hookEnv} is not set; the sheet row was not written.`,
-          `Chat ${c.conversationId} is only in the ElevenLabs dashboard.`);
-        return new Response('', { status: 200 });
+  // ---- half one: the board or the call log --------------------------------
+  if (done.delivered) {
+    console.log(`${tag} was already delivered to ${where || route.to}; not repeating it.`);
+  } else {
+    try {
+      if (route.to === 'monday') {
+        const { name, values } = buildMondayItem(c, route);
+        const out = await createItemOnBoard(route.board, route.group, name, values);
+        if (out.skipped) {
+          // Not an error, and not worth a retry - the token will not appear
+          // between now and ElevenLabs' next attempt. Logged loudly instead,
+          // and the email below still goes out, so the lead is not lost.
+          console.warn(`${tag}: NOT sent to monday.com - ${out.skipped}.`);
+        } else {
+          where = `monday.com item ${out.id} on ${route.site}`;
+          await mergeRecord(c.conversationId, { site: route.site, to: 'monday', itemId: out.id, where, delivered: true });
+          console.log(`${tag}: created monday.com item ${out.id}.`);
+        }
+      } else if (route.to === 'zapier') {
+        const url = process.env[route.hookEnv];
+        if (!url) {
+          console.warn(`${tag}: ${route.hookEnv} is not set; the sheet row was not written.`);
+        } else {
+          await toSheet(url, buildSheetRow(c));
+          where = 'the Frith Transport Call Log sheet';
+          await mergeRecord(c.conversationId, { site: route.site, to: 'zapier', where, delivered: true });
+          console.log(`${tag}: sent to the call log.`);
+        }
+      } else {
+        console.warn(`${tag}: unknown destination "${route.to}"; skipping.`);
       }
-      await toSheet(url, buildSheetRow(c));
-      await markHandled(c.conversationId, { site: route.site, to: 'zapier' });
-      console.log(`${route.site}: sent chat ${c.conversationId} to the call log.`);
-      return new Response('', { status: 200 });
+    } catch (err) {
+      console.error(`${tag}: could not deliver the lead:`, err);
+      failed = err;
     }
-
-    console.warn(`${route.site}: unknown destination "${route.to}"; skipping.`);
-    return new Response('', { status: 200 });
-  } catch (err) {
-    // A 500 is what makes ElevenLabs try again, and the conversation is only
-    // marked handled after a success, so the retry can still do the work. This
-    // is the one path that should fail loudly.
-    console.error(`${route.site}: could not hand off chat ${c.conversationId}:`, err);
-    return new Response('Handoff failed', { status: 500 });
   }
+
+  // ---- half two: the transcript email ------------------------------------
+  // Attempted even when the delivery above failed. An email with the full
+  // transcript in it means the lead is recoverable by hand, which is the
+  // entire point - it is the backstop, not a nicety, so it is not skipped
+  // just because monday.com was having a bad minute.
+  if (done.emailed) {
+    console.log(`${tag} was already emailed; not repeating it.`);
+  } else {
+    const mailer = process.env.CHAT_EMAIL_HOOK_URL;
+    if (!mailer) {
+      console.warn(`${tag}: CHAT_EMAIL_HOOK_URL is not set; no transcript email was sent.`);
+    } else {
+      try {
+        const { subject, body } = buildEmail(c, route, where);
+        await sendEmail(mailer, {
+          kind: 'chat_transcript',
+          site: route.site,
+          conversation_id: c.conversationId,
+          subject,
+          body,
+          reply_to: c.email || '',
+        });
+        await mergeRecord(c.conversationId, { site: route.site, emailed: true });
+        console.log(`${tag}: transcript emailed.`);
+      } catch (err) {
+        console.error(`${tag}: could not email the transcript:`, err);
+        failed = failed || err;
+      }
+    }
+  }
+
+  // A 500 is what makes ElevenLabs try again. Each half is recorded on its own
+  // success, so the retry picks up only what is still outstanding.
+  if (failed) return new Response('Handoff failed', { status: 500 });
+  return new Response('', { status: 200 });
 };
 
 export const config = { path: '/api/convai-webhook' };
