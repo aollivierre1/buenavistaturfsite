@@ -54,16 +54,35 @@ function secretMatches(given, expected) {
   return timingSafeEqual(a, b);
 }
 
-async function toZapier(url, row) {
+// Posts the row to whatever is listening on the other end. Deliberately not
+// tied to Zapier: a Google Apps Script web app published on the sheet itself
+// takes exactly the same POST, and the URL is the credential either way.
+//
+// The body check is not belt-and-braces. A Zapier catch hook answers with an
+// HTTP error when it rejects a row, but an Apps Script web app can only ever
+// answer 200 - ContentService cannot set a status code - so a script that
+// failed to write would look like a success and the lead would be marked
+// handled and never retried. Anything that says ok:false or error is treated
+// as a failure whatever the status line says.
+async function toSheet(url, row) {
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(row),
   });
+
+  const text = await res.text().catch(() => '');
   if (!res.ok) {
-    throw new Error(`Zapier rejected the row: ${res.status} ${(await res.text().catch(() => '')).slice(0, 200)}`);
+    throw new Error(`The call log rejected the row: ${res.status} ${text.slice(0, 200)}`);
   }
-  return { ok: true };
+
+  let parsed;
+  try { parsed = JSON.parse(text); } catch { parsed = null; }
+  if (parsed && typeof parsed === 'object' && (parsed.ok === false || parsed.error)) {
+    throw new Error('The call log reported a failure: '
+      + String(parsed.error || parsed.message || text).slice(0, 200));
+  }
+  return { ok: true, duplicate: Boolean(parsed && parsed.duplicate) };
 }
 
 export default async (req) => {
@@ -140,7 +159,7 @@ export default async (req) => {
           `Chat ${c.conversationId} is only in the ElevenLabs dashboard.`);
         return new Response('', { status: 200 });
       }
-      await toZapier(url, buildSheetRow(c));
+      await toSheet(url, buildSheetRow(c));
       await markHandled(c.conversationId, { site: route.site, to: 'zapier' });
       console.log(`${route.site}: sent chat ${c.conversationId} to the call log.`);
       return new Response('', { status: 200 });
