@@ -28,9 +28,10 @@
 // names this logs on the first delivery, then verify the signature properly.
 import { getStore } from '@netlify/blobs';
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { createItemOnBoard } from './_monday.mjs';
+import { createItemOnBoard, findItemByContact, updateItemColumns } from './_monday.mjs';
 import {
-  routes, readConversation, isLead, buildMondayItem, buildSheetRow, buildEmail,
+  routes, readConversation, isLead, buildMondayItem, buildMondayUpdate, matchColsFor,
+  buildSheetRow, buildEmail,
 } from './_convai.mjs';
 
 const HEADER = 'x-bvt-convai-token';
@@ -194,17 +195,51 @@ export default async (req) => {
   } else {
     try {
       if (route.to === 'monday') {
-        const { name, values } = buildMondayItem(c, route);
-        const out = await createItemOnBoard(route.board, route.group, name, values);
-        if (out.skipped) {
-          // Not an error, and not worth a retry - the token will not appear
-          // between now and ElevenLabs' next attempt. Logged loudly instead,
-          // and the email below still goes out, so the lead is not lost.
-          console.warn(`${tag}: NOT sent to monday.com - ${out.skipped}.`);
+        // One person, one row. Someone who chats twice - or chatted once and
+        // filled the quote form before that - must not appear on the board
+        // twice: on a board with thousands of rows a duplicate is never
+        // spotted, and two half-filled rows for the same lead is worse than
+        // one complete one.
+        //
+        // A search failure is swallowed on purpose. If the lookup breaks we
+        // create a row, because a duplicate lead is a nuisance and a lost
+        // lead is a lost sale.
+        let existing = null;
+        try {
+          existing = await findItemByContact(route.board, matchColsFor(route),
+            { email: c.email, phone: c.phone });
+        } catch (err) {
+          console.warn(`${tag}: could not search for an existing row, will create one:`, err.message);
+        }
+
+        if (existing) {
+          const upd = await updateItemColumns(route.board, existing.id,
+            buildMondayUpdate(c, route, existing));
+          if (upd.skipped) {
+            console.warn(`${tag}: NOT updated on monday.com - ${upd.skipped}.`);
+          } else {
+            where = `monday.com item ${existing.id} on ${route.site} (updated, not duplicated)`;
+            await mergeRecord(c.conversationId, {
+              site: route.site, to: 'monday', itemId: existing.id, where, delivered: true, updated: true,
+            });
+            console.log(`${tag}: updated existing monday.com item ${existing.id}`
+              + ` ("${existing.name}") instead of creating a duplicate.`);
+          }
         } else {
-          where = `monday.com item ${out.id} on ${route.site}`;
-          await mergeRecord(c.conversationId, { site: route.site, to: 'monday', itemId: out.id, where, delivered: true });
-          console.log(`${tag}: created monday.com item ${out.id}.`);
+          const { name, values } = buildMondayItem(c, route);
+          const out = await createItemOnBoard(route.board, route.group, name, values);
+          if (out.skipped) {
+            // Not an error, and not worth a retry - the token will not appear
+            // between now and ElevenLabs' next attempt. Logged loudly instead,
+            // and the email below still goes out, so the lead is not lost.
+            console.warn(`${tag}: NOT sent to monday.com - ${out.skipped}.`);
+          } else {
+            where = `monday.com item ${out.id} on ${route.site}`;
+            await mergeRecord(c.conversationId, {
+              site: route.site, to: 'monday', itemId: out.id, where, delivered: true,
+            });
+            console.log(`${tag}: created monday.com item ${out.id}.`);
+          }
         }
       } else if (route.to === 'zapier') {
         const url = process.env[route.hookEnv];

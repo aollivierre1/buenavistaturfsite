@@ -22,6 +22,8 @@
 // site - Vertex, when its agent exists - can be added in Netlify's environment
 // variables without a deploy. An unknown agent is logged and skipped, never
 // guessed at: writing a lead onto the wrong board is worse than not writing it.
+import { prependToLongText } from './_monday.mjs';
+
 export const DEFAULT_ROUTES = {
   // Buena Vista Turf Farm -> Shawn Lead List, the same board and group the
   // website quote form already writes to. The Form column tells them apart.
@@ -290,6 +292,60 @@ function prune({ name, values }) {
  * `month_tab` is the YYYY-MM tab name, matching the sheet's existing "2026-12".
  * The Zap uses it to put the row in the right monthly tab.
  */
+/** The email and phone columns to match an existing row on, per board. */
+export function matchColsFor(route) {
+  return route.columns === 'bvr'
+    ? { email: BVR.email, phone: BVR.phone }
+    : { email: SHAWN.email, phone: SHAWN.phone };
+}
+
+/**
+ * What to write onto a row that already exists for this person.
+ *
+ * Three rules, and all three are about not destroying work:
+ *
+ * 1. Status is never touched. If Shawn has moved someone to "Book Tour" or
+ *    "follow-up", a second chat must not drag them back to "New Lead" - that
+ *    would silently undo a human's triage on a 3,582-row board.
+ * 2. Contact fields are only filled in where the row is BLANK. A number
+ *    someone corrected by hand beats one a model heard over a chat widget.
+ * 3. The transcript and summary get the new chat put at the top, keeping
+ *    what fits of the earlier ones. Newest first, because that is the one
+ *    they are about to ring about.
+ *
+ * `existing.text` is the row's current column text, as monday renders it.
+ */
+export function buildMondayUpdate(c, route, existing) {
+  const site = route.site || 'the website';
+  const have = (existing && existing.text) || {};
+  const blank = (id) => !String(have[id] || '').trim();
+
+  const stamp = `[${c.started.slice(0, 16).replace('T', ' ')}] ${site} chat`;
+  const chat = [stamp, c.enquiry && `What they wanted: ${c.enquiry}`, '', c.transcript]
+    .filter(Boolean).join('\n');
+
+  if (route.columns === 'bvr') {
+    const { first, last } = splitName(c.name);
+    const values = {
+      [BVR.callTranscript]: prependToLongText(have[BVR.callTranscript], chat, 2000),
+      [BVR.callSummary]: prependToLongText(have[BVR.callSummary], `${stamp}\n${notes(c, site)}`, 2000),
+    };
+    if (c.email && blank(BVR.email)) values[BVR.email] = { email: c.email, text: c.email };
+    if (c.phone && blank(BVR.phone)) values[BVR.phone] = { phone: c.phone, countryShortName: 'US' };
+    if (first && blank(BVR.first)) values[BVR.first] = clip(first, 120);
+    if (last && blank(BVR.last)) values[BVR.last] = clip(last, 120);
+    return values;
+  }
+
+  const values = {
+    [SHAWN.comments]: prependToLongText(have[SHAWN.comments], `${stamp}\n${notes(c, site)}\n\n${c.transcript}`, 1500),
+  };
+  if (c.enquiry) values[SHAWN.message] = clip(c.enquiry, 255);
+  if (c.email && blank(SHAWN.email)) values[SHAWN.email] = { email: c.email, text: c.email };
+  if (c.phone && blank(SHAWN.phone)) values[SHAWN.phone] = { phone: c.phone, countryShortName: 'US' };
+  return values;
+}
+
 /**
  * The transcript email sent on every chat that produces a lead.
  *
