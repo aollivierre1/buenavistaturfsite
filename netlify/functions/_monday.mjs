@@ -122,11 +122,19 @@ export function buildItem(data, createdAt, formName = 'quote') {
   return { name, values };
 }
 
-export async function createLead(data, createdAt, formName = 'quote', fetchImpl = fetch) {
+/**
+ * Creates one item on any board in the account.
+ *
+ * Split out from createLead because the chat handoff writes to two different
+ * boards - Shawn Lead List for turf, BVR Main Leads for the ranch - with
+ * entirely different column ids. The transport, the error handling and the
+ * "monday answers 200 with an errors array" trap are the same for both, so
+ * they live here once rather than being copied per board.
+ */
+export async function createItemOnBoard(boardId, groupId, name, values, fetchImpl = fetch) {
   const token = process.env.MONDAY_API_TOKEN;
   if (!token) return { skipped: 'MONDAY_API_TOKEN is not set' };
 
-  const { name, values } = buildItem(data, createdAt, formName);
   const query = `mutation ($board: ID!, $group: String!, $name: String!, $cols: JSON!) {
     create_item (board_id: $board, group_id: $group, item_name: $name,
                  column_values: $cols, create_labels_if_missing: false) { id }
@@ -137,7 +145,7 @@ export async function createLead(data, createdAt, formName = 'quote', fetchImpl 
     headers: { 'content-type': 'application/json', Authorization: token, 'API-Version': '2024-10' },
     body: JSON.stringify({
       query,
-      variables: { board: BOARD_ID, group: GROUP_ID, name, cols: JSON.stringify(values) },
+      variables: { board: String(boardId), group: String(groupId), name, cols: JSON.stringify(values) },
     }),
   });
 
@@ -145,8 +153,13 @@ export async function createLead(data, createdAt, formName = 'quote', fetchImpl 
   // monday answers 200 with an errors array rather than an HTTP error, so a
   // status check alone would call a rejected mutation a success.
   if (!res.ok || body.errors) {
-    throw new Error('monday.com rejected the lead: '
+    throw new Error('monday.com rejected the item: '
       + (body.errors ? JSON.stringify(body.errors).slice(0, 400) : res.status));
   }
   return { id: body?.data?.create_item?.id };
+}
+
+export async function createLead(data, createdAt, formName = 'quote', fetchImpl = fetch) {
+  const { name, values } = buildItem(data, createdAt, formName);
+  return createItemOnBoard(BOARD_ID, GROUP_ID, name, values, fetchImpl);
 }
