@@ -122,11 +122,19 @@ export function buildItem(data, createdAt, formName = 'quote') {
   return { name, values };
 }
 
-export async function createLead(data, createdAt, formName = 'quote', fetchImpl = fetch) {
+/**
+ * Creates one item on any board in the account.
+ *
+ * Split out from createLead because the chat handoff writes to two different
+ * boards - Shawn Lead List for turf, BVR Main Leads for the ranch - with
+ * entirely different column ids. The transport, the error handling and the
+ * "monday answers 200 with an errors array" trap are the same for both, so
+ * they live here once rather than being copied per board.
+ */
+export async function createItemOnBoard(boardId, groupId, name, values, fetchImpl = fetch) {
   const token = process.env.MONDAY_API_TOKEN;
   if (!token) return { skipped: 'MONDAY_API_TOKEN is not set' };
 
-  const { name, values } = buildItem(data, createdAt, formName);
   const query = `mutation ($board: ID!, $group: String!, $name: String!, $cols: JSON!) {
     create_item (board_id: $board, group_id: $group, item_name: $name,
                  column_values: $cols, create_labels_if_missing: false) { id }
@@ -137,7 +145,7 @@ export async function createLead(data, createdAt, formName = 'quote', fetchImpl 
     headers: { 'content-type': 'application/json', Authorization: token, 'API-Version': '2024-10' },
     body: JSON.stringify({
       query,
-      variables: { board: BOARD_ID, group: GROUP_ID, name, cols: JSON.stringify(values) },
+      variables: { board: String(boardId), group: String(groupId), name, cols: JSON.stringify(values) },
     }),
   });
 
@@ -145,8 +153,110 @@ export async function createLead(data, createdAt, formName = 'quote', fetchImpl 
   // monday answers 200 with an errors array rather than an HTTP error, so a
   // status check alone would call a rejected mutation a success.
   if (!res.ok || body.errors) {
-    throw new Error('monday.com rejected the lead: '
+    throw new Error('monday.com rejected the item: '
       + (body.errors ? JSON.stringify(body.errors).slice(0, 400) : res.status));
   }
   return { id: body?.data?.create_item?.id };
+}
+
+async function gql(query, variables, fetchImpl = fetch) {
+  const token = process.env.MONDAY_API_TOKEN;
+  if (!token) return { skipped: 'MONDAY_API_TOKEN is not set' };
+
+  const res = await fetchImpl(API, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', Authorization: token, 'API-Version': '2024-10' },
+    body: JSON.stringify({ query, variables }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || body.errors) {
+    throw new Error('monday.com rejected the request: '
+      + (body.errors ? JSON.stringify(body.errors).slice(0, 400) : res.status));
+  }
+  return { data: body.data };
+}
+
+/**
+ * Finds an existing row for this person on a board, by email or phone.
+ *
+ * Email and phone are the only things worth matching on. Names are not
+ * unique and are mistyped constantly - the live chat that prompted all this
+ * had the visitor type "Alfreod" - so matching on a name would both miss
+ * real repeats and merge different people.
+ *
+ * `or` across the two rules on purpose: someone who rang in with a phone
+ * number and later chats with an email is the same lead, and either match is
+ * enough to find them.
+ *
+ * Returns the first match with its current column text, or null. A search
+ * failure is NOT fatal and must not be made fatal: the caller falls back to
+ * creating a row, because a duplicate lead is a nuisance and a lost lead is
+ * a lost sale.
+ */
+export async function findItemByContact(boardId, cols, { email, phone }, fetchImpl = fetch) {
+  const rules = [];
+  if (email) rules.push({ column_id: cols.email, compare_value: [email], operator: 'contains_text' });
+  if (phone) rules.push({ column_id: cols.phone, compare_value: [phone], operator: 'contains_text' });
+  if (!rules.length) return null;
+
+  const query = `query ($board: ID!, $rules: [ItemsQueryRule!]) {
+    boards (ids: [$board]) {
+      items_page (limit: 10, query_params: { operator: or, rules: $rules }) {
+        items { id name column_values { id text } }
+      }
+    }
+  }`;
+
+  const out = await gql(query, { board: String(boardId), rules }, fetchImpl);
+  if (out.skipped) return null;
+
+  const items = out.data?.boards?.[0]?.items_page?.items || [];
+  if (!items.length) return null;
+
+  const first = items[0];
+  const text = {};
+  for (const cv of (first.column_values || [])) text[cv.id] = cv.text || '';
+  return { id: first.id, name: first.name, text, matched: items.length };
+}
+
+/** Writes column values onto an existing row. */
+export async function updateItemColumns(boardId, itemId, values, fetchImpl = fetch) {
+  const query = `mutation ($board: ID!, $item: ID!, $cols: JSON!) {
+    change_multiple_column_values (board_id: $board, item_id: $item,
+                                   column_values: $cols, create_labels_if_missing: false) { id }
+  }`;
+  const out = await gql(query, {
+    board: String(boardId), item: String(itemId), cols: JSON.stringify(values),
+  }, fetchImpl);
+  if (out.skipped) return { skipped: out.skipped };
+  return { id: out.data?.change_multiple_column_values?.id };
+}
+
+/**
+ * Puts the newest chat at the TOP of a transcript column, keeping what fits
+ * of the older ones underneath.
+ *
+ * Newest-first because these columns have a hard character limit and the
+ * current conversation is the one someone is about to ring about. Appending
+ * to the end would mean the newest chat is the first thing truncated away -
+ * exactly backwards.
+ */
+export function prependToLongText(existing, addition, limit) {
+  const old = String(existing || '').trim();
+  const next = String(addition || '').trim();
+  if (!next) return old.slice(0, limit);
+  if (!old) return next.slice(0, limit);
+
+  const joined = `${next}\n\n----- earlier -----\n\n${old}`;
+  if (joined.length <= limit) return joined;
+
+  // Never truncate the new chat to keep old history. If the new one alone
+  // does not fit, it is still the thing to keep.
+  if (next.length >= limit) return next.slice(0, limit);
+  return joined.slice(0, limit);
+}
+
+export async function createLead(data, createdAt, formName = 'quote', fetchImpl = fetch) {
+  const { name, values } = buildItem(data, createdAt, formName);
+  return createItemOnBoard(BOARD_ID, GROUP_ID, name, values, fetchImpl);
 }
