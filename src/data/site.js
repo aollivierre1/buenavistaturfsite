@@ -60,12 +60,6 @@ export const site = {
   // If the embed renders monday's full page chrome, or refuses to frame, open
   // the form in monday -> Share -> Embed and paste the forms.monday.com URL it
   // gives you here instead. Nothing else needs changing.
-  mondayForm: {
-    url: 'https://wkf.ms/45BxMlD',
-    // Shown as the iframe's accessible name and on the fallback link.
-    title: 'Request a quote from Buena Vista Turf Farm',
-  },
-
   // Credentials shown in the trust bar under the hero. These are claims about
   // real organisations made on a public page, so each one has to be true and
   // current: a lapsed membership or a title a year out of date is worse than
