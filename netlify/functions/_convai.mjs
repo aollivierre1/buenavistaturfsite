@@ -55,7 +55,64 @@ export const DEFAULT_ROUTES = {
     to: 'zapier',
     hookEnv: 'ZAPIER_FRITH_HOOK_URL',
   },
+
+  // The Sod Lot family of sites. All three are sod leads, so they land on
+  // Shawn Lead List next to the turf site's own chats; `site` is written into
+  // the row's notes and the email subject, which is how they are told apart.
+  agent_7301ma9fv2swemns0h89ywen04ng: {
+    site: 'Sod Lot',              // sodlot.com, .online, .shop, .store
+    to: 'monday',
+    board: '6550831664',
+    group: 'group_mm0wrgz',       // Website Leads
+    columns: 'shawn',
+  },
+  agent_1901ma9fv3x2et4t8zb3kytj3n1x: {
+    site: 'Buy Sod',              // buysod.shop, buysod.store
+    to: 'monday',
+    board: '6550831664',
+    group: 'group_mm0wrgz',
+    columns: 'shawn',
+  },
+  agent_3501ma9fv4ysfrhtaf652g98295f: {
+    site: 'Premium Sod Direct',   // premiumsoddirect.com
+    to: 'monday',
+    board: '6550831664',
+    group: 'group_mm0wrgz',
+    columns: 'shawn',
+  },
+
+  // Wedding Venues Texas (weddingvenuetx.com) -> BVR Main Leads, the same
+  // "BVR Website Leads" group the ranch's own chat uses. `source` keeps a
+  // directory chat from being mistaken for a ranch enquiry.
+  agent_8601ma9fv66vftp9stnmbyjvtn5h: {
+    site: 'Wedding Venues Texas',
+    to: 'monday',
+    board: '9661227585',
+    group: 'group_mm0w98yj',      // BVR Website Leads
+    columns: 'bvr',
+    source: 'Wedding Venues Texas chat',
+  },
+
+  // The Operator's AI Room has no lead board. Its chats are emailed only.
+  agent_0701ma9fv799ffd9ry1wg6gbe1zw: {
+    site: "The Operator's AI Room",
+    to: 'email',
+    emailTo: 'info@vertexdigitalnow.com',
+  },
 };
+
+// Every chatbot that is not listed above. Alfredo's rule (2026-12-20):
+// "everything else send to info@vertexdigitalnow.com". Email only - an
+// unlisted agent is still never written to a board, because a lead on the
+// wrong board is worse than a lead in an inbox.
+export const FALLBACK_EMAIL = 'info@vertexdigitalnow.com';
+
+export function routeFor(agentId, env = process.env) {
+  const known = routes(env)[agentId];
+  if (known) return known;
+  if (!agentId) return null;
+  return { site: `Website chat (${agentId})`, to: 'email', emailTo: FALLBACK_EMAIL, fallback: true };
+}
 
 export function routes(env = process.env) {
   if (!env.CONVAI_ROUTES) return DEFAULT_ROUTES;
@@ -233,7 +290,7 @@ export function buildMondayItem(c, route) {
       [BVR.email]: { email: c.email, text: c.email },
       [BVR.phone]: { phone: c.phone, countryShortName: 'US' },
       [BVR.status]: { label: NEW_LEAD },
-      [BVR.source]: 'Website chat',
+      [BVR.source]: route.source || 'Website chat',
       [BVR.date]: { date: c.started.slice(0, 10) },
       [BVR.callSummary]: clip(notes(c, site), 2000),
       [BVR.callTranscript]: clip(c.transcript, 2000),
