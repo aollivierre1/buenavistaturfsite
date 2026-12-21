@@ -109,6 +109,11 @@ const schema = {
     <Header />
     <main id="main"><slot /></main>
     <Footer />
+    {/* Holiday banner (Christmas to 25 Dec, New Year 28 Dec to 2 Jan): the same
+        file on every site, signed with this site's address. It hides the
+        one-day holiday band in Header.astro while it is up, so there are
+        never two. Schedule and artwork are in public/holiday/. */}
+    <script is:inline src="/holiday/holiday-banner.js" data-from="buenavistaturf.com" defer></script>
     {analytics.convaiAgent && (
       <>
         <elevenlabs-convai agent-id={analytics.convaiAgent}></elevenlabs-convai>
