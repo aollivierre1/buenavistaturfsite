@@ -129,8 +129,8 @@
     setTimeout(hideOthers, 600);
     setTimeout(hideOthers, 2500);
 
-    // A header pinned to the top of the window would sit on top of the banner.
-    // Push any such header down by however much of the banner is still showing.
+    // A header pinned to the top of the window, or laid over the top of the
+    // page, would sit on top of the banner. Push any such header down.
     var pinned = [];
     function findPinned() {
       pinned = [];
@@ -139,7 +139,8 @@
         var el = c[i];
         if (el === bar || bar.contains(el)) continue;
         var cs = getComputedStyle(el);
-        if (cs.position !== "fixed") continue;
+        if (cs.position !== "fixed" && cs.position !== "absolute") continue;
+        if (cs.position === "absolute" && el.parentNode !== document.body) continue;
         var top = el.hasAttribute("data-hb-top") ? +el.getAttribute("data-hb-top") : parseFloat(cs.top);
         if (isNaN(top) || top > 60 || el.getBoundingClientRect().height > 240) continue;
         el.setAttribute("data-hb-top", top);
@@ -148,9 +149,13 @@
     }
     function place() {
       var gone = !bar.parentNode || bar.style.display === "none";
-      var show = gone ? 0 : Math.max(0, bar.offsetHeight - (window.pageYOffset || 0));
+      var full = gone ? 0 : bar.offsetHeight;
+      var show = Math.max(0, full - (window.pageYOffset || 0));
       for (var i = 0; i < pinned.length; i++) {
-        pinned[i].style.top = (+pinned[i].getAttribute("data-hb-top") + show) + "px";
+        // A header laid over the page (absolute) moves down by the whole
+        // banner; one pinned to the window (fixed) only by what still shows.
+        var abs = getComputedStyle(pinned[i]).position === "absolute";
+        pinned[i].style.top = (+pinned[i].getAttribute("data-hb-top") + (abs ? full : show)) + "px";
       }
     }
     function refresh() { findPinned(); place(); }
