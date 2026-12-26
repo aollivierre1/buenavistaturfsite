@@ -1,10 +1,18 @@
-// Topic queue for the weekly blog post.
+// Topic queue for the monthly blog post.
 //
-// WHY THIS FILE EXISTS: the weekly post is written by a scheduled Claude
-// session that starts with no memory of what it wrote last week. Left to pick
-// its own subject it writes the same two or three articles over and over. It
-// reads this list, checks which slugs already exist in src/pages/blog/, and
-// takes the first unused topic whose `months` include the current month.
+// CADENCE: one post a month, written in the first week of the month. It was
+// weekly until 2026-12-26 and the weekly job produced nothing for six weeks;
+// Alfredo moved it to monthly, which is a cadence that actually gets met.
+//
+// WHY THIS FILE EXISTS: the post is written by a scheduled Claude session that
+// starts with no memory of what it wrote last month. Left to pick its own
+// subject it writes the same two or three articles over and over. It reads
+// this list, checks which slugs already exist in src/pages/blog/, and takes
+// the first unused topic whose `months` include the current month.
+//
+// NEVER BACKDATE THE FRONTMATTER. The date on a new post is the real date it
+// was written. Seven posts in the archive were backdated to fake a monthly
+// run; those stay as they are, but nothing new is dated that way.
 //
 // SCOPE, set by Alfredo: Bermuda only. General seasonal care a homeowner can
 // act on. Nothing dramatic, no news, no opinion pieces. No byline - these are
