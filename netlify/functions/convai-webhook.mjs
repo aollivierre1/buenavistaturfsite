@@ -30,7 +30,7 @@ import { getStore } from '@netlify/blobs';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createItemOnBoard, findItemByContact, updateItemColumns } from './_monday.mjs';
 import {
-  routes, readConversation, isLead, buildMondayItem, buildMondayUpdate, matchColsFor,
+  routeFor, readConversation, isLead, buildMondayItem, buildMondayUpdate, matchColsFor,
   buildSheetRow, buildEmail,
 } from './_convai.mjs';
 
@@ -161,12 +161,15 @@ export default async (req) => {
     return new Response('', { status: 200 });
   }
 
-  const route = routes()[c.agentId];
+  // A listed agent goes where DEFAULT_ROUTES / CONVAI_ROUTES says. An unlisted
+  // one is emailed only (see routeFor) - never put on a board by guesswork.
+  const route = routeFor(c.agentId);
   if (!route) {
-    // Deliberately not a guess. An unrouted agent is a configuration gap to be
-    // filled in CONVAI_ROUTES, not a lead to put on whichever board is nearest.
-    console.warn(`No route for agent ${c.agentId} (conversation ${c.conversationId}); skipping.`);
+    console.warn(`Conversation ${c.conversationId} has no agent id; skipping.`);
     return new Response('', { status: 200 });
+  }
+  if (route.fallback) {
+    console.warn(`No route for agent ${c.agentId}; emailing ${route.emailTo} only.`);
   }
 
   const { lead, why } = isLead(c);
@@ -241,6 +244,10 @@ export default async (req) => {
             console.log(`${tag}: created monday.com item ${out.id}.`);
           }
         }
+      } else if (route.to === 'email') {
+        // Nothing to write anywhere: the transcript email below is the whole
+        // handoff. Recorded as delivered so a retry redoes only the email.
+        await mergeRecord(c.conversationId, { site: route.site, to: 'email', delivered: true });
       } else if (route.to === 'zapier') {
         const url = process.env[route.hookEnv];
         if (!url) {
@@ -281,6 +288,9 @@ export default async (req) => {
           subject,
           body,
           reply_to: c.email || '',
+          // Only set for routes that name their own inbox. Empty means the
+          // mailer's default recipient, exactly as before.
+          to: route.emailTo || '',
         });
         await mergeRecord(c.conversationId, { site: route.site, emailed: true });
         console.log(`${tag}: transcript emailed.`);
