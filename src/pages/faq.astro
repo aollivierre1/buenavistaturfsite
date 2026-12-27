@@ -1,0 +1,36 @@
+---
+import Base from '../layouts/Base.astro';
+import { site } from '../data/site.js';
+import { grasses } from '../data/grasses.js';
+import { pricing } from '../data/pricing.js';
+
+const faqs = [
+  ['What kinds of sod do you grow?', `We offer ${grasses.map((g) => g.name).join(', ')}.`],
+  ['How much does one pallet cover?', `One pallet covers about ${pricing.sqftPerPallet} square feet.`],
+  ['How much extra sod should I order?', `We add about ${Math.round(pricing.wasteBuffer * 100)}% for cuts and trimming. Our sod calculator does the math for you.`],
+  ['Do you deliver, or can I pick up?', 'Both. We deliver around Dallas-Fort Worth and North Texas, and farm pickup is by appointment only.'],
+  ['When are you open?', `${site.hours.display}. ${site.hours.pickup}.`],
+  ['How soon should I lay sod after delivery?', 'Install it the day it arrives. Sod is a living product, and pallets left sitting in summer heat decline quickly.'],
+  ['When should I start watering?', 'As soon as a section is safely laid. Water often and lightly the first two weeks, then deeper and less often once it has rooted.'],
+  ['When can I mow new sod?', 'Once it has rooted. Use a sharp blade and never remove more than a third of the blade height at once.'],
+  ['How do I know the sod is rooting?', 'Gently tug a corner. If it resists, it is rooting. Keep traffic light until it knits down.'],
+  ['How do I get a quote?', `Use the quote form on our site or call ${site.phone}.`],
+];
+const schema = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: faqs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })),
+};
+---
+<Base title="Sod FAQ" description="Answers about pallets, delivery, pickup, watering and mowing new sod in North Texas." extraSchema={schema}>
+  <section class="ph"><div class="wrap">
+    <span class="eyebrow">FAQ</span>
+    <h1>Sod questions, straight answers.</h1>
+    <p class="lede">Ordering, delivery and caring for new sod in North Texas.</p>
+  </div></section>
+  <section><div class="wrap">
+    {faqs.map(([q, a]) => (<div class="card" style="margin-bottom:16px"><h2>{q}</h2><p>{a}</p></div>))}
+    <p><a href="/quote" class="btn">Sod Calculator</a></p>
+  </div></section>
+</Base>
+<style>.ph{background:linear-gradient(135deg,#24462c,#0f1f12);padding:clamp(60px,9vw,120px) 0;padding-top: calc(var(--topbar-h, 132px) + clamp(36px, 5vw, 72px));}</style>
