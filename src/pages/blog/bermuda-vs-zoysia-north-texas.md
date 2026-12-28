@@ -1,7 +1,7 @@
 ---
 layout: ../../layouts/Post.astro
 title: Bermuda vs Zoysia — which one belongs in your North Texas yard?
-description: The honest comparison. Sun, traffic, water, mowing, and cost, so you can pick without guessing.
+description: The honest comparison. Sun, traffic, water, mowing, so you can pick without guessing.
 date: 2026-08-22
 category: Grass Selection
 ---
@@ -24,13 +24,9 @@ For athletic fields and heavy-use commercial entrances, Bermuda is usually the a
 
 Zoysia grows more slowly, which means less mowing. Bermuda grows fast in peak summer and will look ragged if you skip weeks. That is a real lifestyle consideration, not a minor detail.
 
-## Cost
-
-Bermuda is the value play. Zoysia is a premium product at a premium price. Both are worth it in the right yard — neither is worth it in the wrong one.
-
 ## The short version
 
-- **Full sun, active use, value-focused** — Bermuda 419
+- **Full sun, active use** — Bermuda 419
 - **Full sun, premium appearance** — Celebration or Tahoma 31
 - **Mixed sun and shade, premium finish, less mowing** — Zeon Zoysia
 - **Heavy shade** — St Augustine
