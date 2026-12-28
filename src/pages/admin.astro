@@ -47,6 +47,7 @@ import { locations } from '../data/locations.js';
         </div>
 
         <div class="chips" id="chips"></div>
+        <div class="chips roles" id="roles" role="group" aria-label="Review by role" hidden></div>
 
         <div id="reader" hidden>
           <div class="rnav">
@@ -115,6 +116,8 @@ import { locations } from '../data/locations.js';
   .bar-right input { width: auto; min-width: 220px; }
   .meta { color: var(--muted); font-size: .82rem; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; }
+  .roles { align-items: center; margin-top: -8px; }
+  .roles[hidden] { display: none; }
 
   .rnav { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
   .rcount { font-size: .72rem; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); text-align: center; }
@@ -282,6 +285,8 @@ import { locations } from '../data/locations.js';
   let removed = {};
   let pushed = {};
   let filter = 'new';
+  // Which job the Application tab is narrowed to. Empty means every role.
+  let roleFilter = '';
   let cursor = 0;
   // The people you are working through right now, by id. Fixed while you work
   // the batch and only rebuilt when you change form, filter or search. If it
@@ -319,6 +324,11 @@ import { locations } from '../data/locations.js';
   const HEAD = ['role', 'position', 'location'];
   const headline = (d) => HEAD.map((k) => d[k]).filter(Boolean).join(' · ');
 
+  // The short form calls it "role", the two packets call it "position". The
+  // general packet is typed by hand, so compare without case or extra spaces.
+  const roleOf = (s) => String(s.data.role || s.data.position || '').trim().replace(/\s+/g, ' ') || 'No role listed';
+  const roleKey = (s) => roleOf(s).toLowerCase();
+
   /* ---------- the one-at-a-time reader ---------- */
 
   function searchHit(s, q) {
@@ -328,11 +338,13 @@ import { locations } from '../data/locations.js';
     return (JSON.stringify(s.data) + ' ' + (s.packet || '')).toLowerCase().includes(q);
   }
 
-  // Everything in the current form, after the search box and the chosen chip.
-  function pool(which) {
+  // Everything in the current form, after the search box, the chosen chip and
+  // the chosen role. Pass role '' to count across every role.
+  function pool(which, role = roleFilter) {
     const form = forms.find((f) => f.name === active);
     const q = $('search').value.trim().toLowerCase();
-    const all = (form ? form.submissions : []).filter((s) => searchHit(s, q));
+    const all = (form ? form.submissions : []).filter((s) => searchHit(s, q)
+      && (!role || roleKey(s) === role));
     const f = which || filter;
     if (f === 'removed') return all.filter((s) => removed[s.id]);
     const live = all.filter((s) => !removed[s.id]);
@@ -602,7 +614,7 @@ import { locations } from '../data/locations.js';
       return '<button type="button" class="qrow' + (i === cursor ? ' on' : '') +
         (reviewed[s.id] ? ' done' : '') + '" data-i="' + i + '">' +
         '<span class="qn">' + esc(nameOf(s.data)) + '</span>' +
-        (s.data.role ? '<span class="qr">' + esc(s.data.role) + '</span>' : '') +
+        (active === 'application' ? '<span class="qr">' + esc(roleOf(s)) + '</span>' : '') +
         (s.packet ? '<span class="qp">' + esc(s.packet) + '</span>' : '') +
         '<span class="qs">' + st.label + '</span>' +
         '<span class="qd">' + esc(day(s.created_at)) + '</span></button>';
@@ -699,6 +711,7 @@ import { locations } from '../data/locations.js';
     }).join('');
     $('tabs').querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => {
       active = b.dataset.form;
+      roleFilter = '';
       rebuildWork();
       renderChrome();
       renderReader();
@@ -710,6 +723,38 @@ import { locations } from '../data/locations.js';
       '" data-filter="' + k + '">' + label + ' (' + pool(k).length + ')</button>').join('');
     $('chips').querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => {
       filter = b.dataset.filter;
+      rebuildWork();
+      renderChrome();
+      renderReader();
+    }));
+
+    renderRoles();
+  }
+
+  // One button per job applied for, counted within the status chip above.
+  function renderRoles() {
+    const box = $('roles');
+    box.hidden = active !== 'application';
+    if (box.hidden) return;
+    const form = forms.find((f) => f.name === active);
+    const names = new Map();
+    for (const s of form ? form.submissions : []) {
+      if (!names.has(roleKey(s))) names.set(roleKey(s), roleOf(s));
+    }
+    const counts = new Map();
+    const inView = pool(filter, '');
+    for (const s of inView) counts.set(roleKey(s), (counts.get(roleKey(s)) || 0) + 1);
+    const rows = [...names]
+      .filter(([k]) => counts.has(k) || k === roleFilter)
+      .sort((a, b) => a[1].localeCompare(b[1]));
+
+    box.innerHTML = '<span class="meta">By role:</span>' +
+      [['', 'All roles'], ...rows].map(([k, label]) =>
+        '<button type="button" class="chip' + (roleFilter === k ? ' on' : '') +
+        '" data-role="' + esc(k) + '" aria-pressed="' + (roleFilter === k) + '">' + esc(label) +
+        ' (' + (k ? counts.get(k) || 0 : inView.length) + ')</button>').join('');
+    box.querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => {
+      roleFilter = b.dataset.role;
       rebuildWork();
       renderChrome();
       renderReader();
