@@ -1,7 +1,7 @@
 ---
 layout: ../../layouts/Post.astro
 title: Bermuda vs Zoysia — which one belongs in your North Texas yard?
-description: The honest comparison. Sun, traffic, water, mowing, so you can pick without guessing.
+description: The honest comparison. Sun, traffic, water and mowing, so you can pick without guessing.
 date: 2026-08-22
 category: Grass Selection
 ---
