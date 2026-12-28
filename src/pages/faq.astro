@@ -7,6 +7,7 @@ import { pricing } from '../data/pricing.js';
 const faqs = [
   ['What kinds of sod do you grow?', `We offer ${grasses.map((g) => g.name).join(', ')}.`],
   ['How much does one pallet cover?', `One pallet covers about ${pricing.sqftPerPallet} square feet.`],
+  ['What is the smallest order?', `One pallet, about ${pricing.sqftPerPallet} square feet.`],
   ['How much extra sod should I order?', `We add about ${Math.round(pricing.wasteBuffer * 100)}% for cuts and trimming. Our sod calculator does the math for you.`],
   ['Do you deliver, or can I pick up?', 'Both. We deliver around Dallas-Fort Worth and North Texas, and farm pickup is by appointment only.'],
   ['When are you open?', `${site.hours.display}. ${site.hours.pickup}.`],

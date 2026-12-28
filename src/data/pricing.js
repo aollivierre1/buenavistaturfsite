@@ -1,11 +1,10 @@
 // Pallet math, prices and delivery zones for the sod calculator.
 //
-// sqftPerPallet is CONFIRMED: the original site used 450 and labelled it
-// "1 pallet ≈ 450 sq ft". Recovered from the Manus bundle before the move.
+// sqftPerPallet is 590, stated by Alfredo on 2026-12-27.
 //
 // The rates below came off the published Manus site (captured 2026-08-13) and
 // were confirmed still current by Alfredo on 2026-11-06 before being switched
-// on. perPallet is perSqFt * 450 and must stay consistent with it - the grass
+// on. perPallet is perSqFt * 590 and must stay consistent with it - the grass
 // pages show both numbers side by side, so a mismatch is visible to customers.
 //
 // Setting a grass's entry to null hides its price everywhere - the grass page,
@@ -13,16 +12,16 @@
 // a variety that is out of stock or quoted individually can be switched off on
 // its own without touching anything else.
 export const pricing = {
-  sqftPerPallet: 450,
+  sqftPerPallet: 590,
   wasteBuffer: 0.07,      // original site offered 5–10%; 7% sits mid-range
   currency: 'USD',
   rates: {
-    'bermuda-419':  { perSqFt: 0.63, perPallet: 283.50 },
-    'celebration':  { perSqFt: 0.58, perPallet: 261.00 },
-    'ironcutter':   { perSqFt: 0.94, perPallet: 423.00 },
-    'st-augustine': { perSqFt: 1.65, perPallet: 742.50 },
-    'tahoma-31':    { perSqFt: 0.84, perPallet: 378.00 },
-    'zeon-zoysia':  { perSqFt: 1.80, perPallet: 810.00 },
+    'bermuda-419':  { perSqFt: 0.63, perPallet: 371.70 },
+    'celebration':  { perSqFt: 0.58, perPallet: 342.20 },
+    'ironcutter':   { perSqFt: 0.94, perPallet: 554.60 },
+    'st-augustine': { perSqFt: 1.65, perPallet: 973.50 },
+    'tahoma-31':    { perSqFt: 0.84, perPallet: 495.60 },
+    'zeon-zoysia':  { perSqFt: 1.80, perPallet: 1062.00 },
   },
   deliveryZones: [
     { id: 'farm-pickup', label: 'Pick up at the farm', note: 'No delivery charge' },
