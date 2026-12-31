@@ -144,8 +144,13 @@ export const openings = [
   {
     ...officeAdministrator,
     slug: 'farm-office-administrator-ravenna',
-    posted: '2026-09-18', // datePosted for Google Jobs - bump when a role is reposted
-    locations: ['Ravenna'],
+    posted: '2026-12-31', // datePosted for Google Jobs - bump when a role is reposted
+    // This desk covers the Fannin County operation, which is the Mulberry and
+    // Ravenna fields together. Mulberry is not in locations.js - it has no
+    // customer-facing location page - but each entry here becomes its own
+    // addressLocality in the Google Jobs markup, so both cities are named.
+    // The slug stays 'ravenna' so the existing /careers/ URL keeps working.
+    locations: ['Mulberry', 'Ravenna'],
     locationOption: 'Ravenna, Fannin County',
     // Spanish is asked for at Ravenna only - this desk coordinates daily with
     // the field crews - so it is added here rather than to the shared write-up.
