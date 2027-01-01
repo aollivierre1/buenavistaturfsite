@@ -52,7 +52,7 @@ import { pricing, priceFor } from '../data/pricing.js';
         <select id="grass" name="grass_type" required>
           <option value="">Not sure yet — help me choose</option>
           {grasses.map((g) => (
-            <option value={g.name} data-pallet={priceFor(g.slug)?.perPallet ?? ''}>
+            <option value={g.name} data-farm={priceFor(g.slug)?.farm.perPallet ?? ''} data-delivered={priceFor(g.slug)?.delivered.perPallet ?? ''}>
               {g.name} — {g.sun}
             </option>
           ))}
@@ -61,7 +61,7 @@ import { pricing, priceFor } from '../data/pricing.js';
         <h2 class="fh">3. Delivery</h2>
         <label for="zone">Delivery</label>
         <select id="zone" name="delivery" required>
-          {pricing.deliveryZones.map((z) => <option value={z.label}>{z.label}</option>)}
+          {pricing.deliveryZones.map((z) => <option value={z.label} data-id={z.id}>{z.label}</option>)}
         </select>
         <label for="nearest">Nearest farm</label>
         <select id="nearest" name="nearest_farm">
@@ -106,7 +106,8 @@ import { pricing, priceFor } from '../data/pricing.js';
           <li class="cost"><span>Estimated sod cost</span><span id="rCost">—</span></li>
         </ul>
         <p class="hint" style="margin-top:22px">
-          Sod only — delivery is quoted separately and is not in this figure.
+          <span id="rBasis">Pick a grass and delivery option to see the price.</span>
+          Not included: ${pricing.palletFee} per pallet fee, and on deliveries a ${pricing.dropCharge} drop charge.
           Pallet counts are rounded up, because partial pallets are not sold. Final
           count and pricing are confirmed by our team before anything is scheduled.
         </p>
@@ -164,7 +165,14 @@ import { pricing, priceFor } from '../data/pricing.js';
     // and neither does a variety whose rate is switched off, so both fall back
     // to a dash rather than showing $0.
     const opt = $('grass').selectedOptions[0];
-    const perPallet = parseFloat(opt && opt.dataset.pallet) || 0;
+    const zone = $('zone').selectedOptions[0].dataset.id;
+    // Farm pickup pays the farm price; the two local zones pay the delivered
+    // price; anything farther is quoted by a person, so it shows no figure.
+    const kind = zone === 'farm-pickup' ? 'farm' : zone === 'zone-3' ? '' : 'delivered';
+    const perPallet = parseFloat(kind && opt && opt.dataset[kind]) || 0;
+    $('rBasis').textContent = kind === 'farm' ? 'Farm pickup price.'
+      : kind === 'delivered' ? 'Delivered DFW Metro price. Delivery area is confirmed by our team.'
+      : 'Deliveries this far are quoted individually.';
     if (perPallet > 0) {
       const cost = pallets * perPallet;
       $('rCost').textContent = '$' + fmt(cost);
@@ -179,6 +187,7 @@ import { pricing, priceFor } from '../data/pricing.js';
     $(id).addEventListener('input', recalc);
   });
   $('grass').addEventListener('change', recalc);
+  $('zone').addEventListener('change', recalc);
 
   // A visitor arriving from a farm page or a grass page has already told us
   // something; making them pick it again from a list of four loses people at

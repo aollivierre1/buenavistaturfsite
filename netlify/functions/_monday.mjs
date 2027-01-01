@@ -88,7 +88,7 @@ export function buildItem(data, createdAt, formName = 'quote') {
     data.calculated_sqft_with_waste && `Sq ft incl. waste: ${data.calculated_sqft_with_waste}`,
     // What the site's calculator quoted them - sod only, no delivery. Worth
     // carrying so the sales call starts from the number they already saw.
-    data.calculated_sod_cost && `Sod cost shown on site: ${money(data.calculated_sod_cost)} (excl. delivery)`,
+    data.calculated_sod_cost && `Sod cost shown on site: ${money(data.calculated_sod_cost)} (before pallet fee and drop charge)`,
     data.grass_type && `Grass asked for: ${data.grass_type}`,
   ].filter(Boolean).join('\n');
 

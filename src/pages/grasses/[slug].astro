@@ -24,13 +24,13 @@ const productSchema = price && {
   offers: {
     '@type': 'Offer',
     // Priced per pallet, because that is the unit a customer actually buys.
-    price: price.perPallet.toFixed(2),
+    price: price.farm.perPallet.toFixed(2),
     priceCurrency: pricing.currency,
     availability: 'https://schema.org/InStock',
     url: new URL(`/grasses/${g.slug}/`, site.url).href,
     priceSpecification: {
       '@type': 'UnitPriceSpecification',
-      price: price.perSqFt.toFixed(2),
+      price: price.farm.perSqFt.toFixed(2),
       priceCurrency: pricing.currency,
       unitCode: 'FTK',          // UN/CEFACT code for square foot
       unitText: 'square foot',
@@ -61,9 +61,10 @@ const productSchema = price && {
         <h3>At a glance</h3>
         {price && (
           <div class="price">
-            <p class="psqft">{money(price.perSqFt)} <span>per sq ft</span></p>
-            <p class="ppal">{money(price.perPallet)} per pallet <span>({pricing.sqftPerPallet} sq ft)</span></p>
-            <p class="pnote">Sod only. Delivery quoted separately.</p>
+            <p class="psqft">{money(price.farm.perSqFt)} <span>per sq ft, farm pickup</span></p>
+            <p class="ppal">{money(price.farm.perPallet)} per pallet <span>({pricing.sqftPerPallet} sq ft)</span></p>
+            <p class="ppal">Delivered DFW Metro: {money(price.delivered.perSqFt)} per sq ft, {money(price.delivered.perPallet)} per pallet</p>
+            <p class="pnote">Plus ${pricing.palletFee} per pallet fee. Deliveries add a ${pricing.dropCharge} drop charge.</p>
           </div>
         )}
         <ul class="specs">
